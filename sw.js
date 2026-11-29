@@ -1,4 +1,4 @@
-const CACHE_NAME = "plate-tracker-pwa-v1";
+const CACHE_NAME = "plate-tracker-pwa-v3";
 const CORE_ASSETS = [
   "./",
   "./index.html",
