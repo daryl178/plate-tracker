@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PLT TRCK" />
+  <meta name="theme-color" content="#0B2749" />
+  <title>50 States Plate Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #0B2749;
+      --accent: #2563eb;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #38bdf8;
+        --accent: #38bdf8;
+        --border: #334155;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    h1 { margin: 0; font-size: 1.2rem; font-weight: 700; }
+    .subtitle { font-size: 0.85rem; font-weight: 600; color: var(--accent); margin-top: 2px; }
+    .actions { display: flex; gap: 6px; }
+    button {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:active { opacity: 0.7; }
+    button.danger { color: var(--danger); }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+    .controls {
+      padding: 12px 16px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .search-wrap { position: relative; display: flex; align-items: center; }
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 64px 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 16px;
+    }
+    .clear-btn {
+      position: absolute;
+      right: 8px;
+      border: none;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      padding: 2px 0;
+    }
+    .list {
+      padding: 8px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .state-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .state-row.spotted { opacity: 0.65; }
+    .checkbox {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+    /* Exact 2:1 U.S. license plate proportions (76x38px, matching Android) */
+    .plate-badge {
+      width: 76px;
+      height: 38px;
+      aspect-ratio: 2 / 1;
+      border-radius: 5px;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: 0.5px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+      position: relative;
+      background: #ffffff;
+    }
+    .plate-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .state-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .state-name { font-weight: 600; font-size: 1rem; }
+    .state-row.spotted .state-name { text-decoration: line-through; color: var(--muted); }
+    .state-motto {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast {
+      position: fixed;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+    dialog {
+      border: none;
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--text);
+      padding: 20px;
+      max-width: 320px;
+      width: 90%;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.5); }
+    dialog h3 { margin: 0 0 8px; font-size: 1.05rem; }
+    dialog p { margin: 0 0 16px; font-size: 0.9rem; color: var(--muted); }
+    .dialog-btns { display: flex; justify-content: flex-end; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div>
+        <h1>50 States Tracker</h1>
+        <div class="subtitle" id="counter">0 / 50 Spotted</div>
+      </div>
+      <div class="actions">
+        <button id="importBtn">Import</button>
+        <button id="exportBtn">Export</button>
+        <button id="resetBtn" class="danger">Reset</button>
+      </div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </header>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <input type="text" id="searchInput" placeholder="Search state, code, or motto..." />
+      <button class="clear-btn" id="clearSearch" style="display:none;">Clear</button>
+    </div>
+    <label class="toggle-row">
+      <span>Hide spotted states</span>
+      <input type="checkbox" id="hideFoundToggle" class="checkbox" />
+    </label>
+  </div>
+
+  <div class="list" id="stateList"></div>
+  <input type="file" id="fileInput" accept=".json,application/json" style="display:none;" />
+  <div class="toast" id="toast"></div>
+
+  <dialog id="importDialog">
+    <h3>Import Spotted Plates</h3>
+    <p id="importSummary"></p>
+    <div class="dialog-btns">
+      <button id="cancelImport">Cancel</button>
+      <button id="mergeImport">Merge</button>
+      <button id="replaceImport">Replace</button>
+    </div>
+  </dialog>
+
+  <dialog id="resetDialog">
+    <h3>Reset all progress?</h3>
+    <p id="resetSummary"></p>
+    <div class="dialog-btns">
+      <button id="cancelReset">Cancel</button>
+      <button id="confirmReset" class="danger">Reset</button>
+    </div>
+  </dialog>
+
+  <script>
+    const STATES = [
+      { code: "AL", name: "Alabama", motto: "Sweet Home Alabama", bg: "#dbeafe", fg: "#1e3a8a" },
+      { code: "AK", name: "Alaska", motto: "The Last Frontier", bg: "#facc15", fg: "#1e3a8a" },
+      { code: "AZ", name: "Arizona", motto: "Grand Canyon State", bg: "#581c87", fg: "#fed7aa" },
+      { code: "AR", name: "Arkansas", motto: "The Natural State", bg: "#e0f2fe", fg: "#991b1b" },
+      { code: "CA", name: "California", motto: "The Golden State", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "CO", name: "Colorado", motto: "Colorful Colorado", bg: "#ffffff", fg: "#15803d" },
+      { code: "CT", name: "Connecticut", motto: "Constitution State", bg: "#93c5fd", fg: "#1e3a8a" },
+      { code: "DE", name: "Delaware", motto: "The First State", bg: "#1e3a8a", fg: "#facc15" },
+      { code: "FL", name: "Florida", motto: "Sunshine State", bg: "#ffffff", fg: "#15803d" },
+      { code: "GA", name: "Georgia", motto: "Peach State", bg: "#ffedd5", fg: "#111827" },
+      { code: "HI", name: "Hawaii", motto: "Aloha State", bg: "#ffffff", fg: "#1d4ed8" },
+      { code: "ID", name: "Idaho", motto: "Famous Potatoes", bg: "#dc2626", fg: "#ffffff" },
+      { code: "IL", name: "Illinois", motto: "Land of Lincoln", bg: "#f1f5f9", fg: "#1e3a8a" },
+      { code: "IN", name: "Indiana", motto: "Crossroads of America", bg: "#fef3c7", fg: "#1e3a8a" },
+      { code: "IA", name: "Iowa", motto: "The Hawkeye State", bg: "#bae6fd", fg: "#111827" },
+      { code: "KS", name: "Kansas", motto: "The Sunflower State", bg: "#e0f2fe", fg: "#1e3a8a" },
+      { code: "KY", name: "Kentucky", motto: "Unbridled Spirit", bg: "#dbeafe", fg: "#1e3a8a" },
+      { code: "LA", name: "Louisiana", motto: "Sportsman's Paradise", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "ME", name: "Maine", motto: "Vacationland", bg: "#f8fafc", fg: "#14532d" },
+      { code: "MD", name: "Maryland", motto: "Old Line State", bg: "#ffffff", fg: "#111827" },
+      { code: "MA", name: "Massachusetts", motto: "The Spirit of America", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "MI", name: "Michigan", motto: "Pure Michigan", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "MN", name: "Minnesota", motto: "10,000 Lakes", bg: "#e0f2fe", fg: "#1e3a8a" },
+      { code: "MS", name: "Mississippi", motto: "The Magnolia State", bg: "#fef3c7", fg: "#78350f" },
+      { code: "MO", name: "Missouri", motto: "Show-Me State", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "MT", name: "Montana", motto: "Big Sky Country", bg: "#1d4ed8", fg: "#ffffff" },
+      { code: "NE", name: "Nebraska", motto: "The Good Life", bg: "#f8fafc", fg: "#1e3a8a" },
+      { code: "NV", name: "Nevada", motto: "The Silver State", bg: "#cbd5e1", fg: "#1e3a8a" },
+      { code: "NH", name: "New Hampshire", motto: "Live Free or Die", bg: "#dcfce7", fg: "#14532d" },
+      { code: "NJ", name: "New Jersey", motto: "Garden State", bg: "#fef08a", fg: "#111827" },
+      { code: "NM", name: "New Mexico", motto: "Land of Enchantment", bg: "#facc15", fg: "#dc2626" },
+      { code: "NY", name: "New York", motto: "Excelsior", bg: "#f59e0b", fg: "#1e3a8a" },
+      { code: "NC", name: "North Carolina", motto: "First in Flight", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "ND", name: "North Dakota", motto: "Peace Garden State", bg: "#bae6fd", fg: "#111827" },
+      { code: "OH", name: "Ohio", motto: "Birthplace of Aviation", bg: "#f1f5f9", fg: "#991b1b" },
+      { code: "OK", name: "Oklahoma", motto: "Native America", bg: "#0284c7", fg: "#ffffff" },
+      { code: "OR", name: "Oregon", motto: "Pacific Wonderland", bg: "#dcfce7", fg: "#1e3a8a" },
+      { code: "PA", name: "Pennsylvania", motto: "Keystone State", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "RI", name: "Rhode Island", motto: "Ocean State", bg: "#ffffff", fg: "#0369a1" },
+      { code: "SC", name: "South Carolina", motto: "While I Breathe, I Hope", bg: "#e0f2fe", fg: "#1e3a8a" },
+      { code: "SD", name: "South Dakota", motto: "Great Faces, Great Places", bg: "#bae6fd", fg: "#1e3a8a" },
+      { code: "TN", name: "Tennessee", motto: "The Volunteer State", bg: "#1e3a8a", fg: "#ffffff" },
+      { code: "TX", name: "Texas", motto: "The Lone Star State", bg: "#ffffff", fg: "#111827" },
+      { code: "UT", name: "Utah", motto: "Life Elevated", bg: "#ffedd5", fg: "#1e3a8a" },
+      { code: "VT", name: "Vermont", motto: "Green Mountain State", bg: "#15803d", fg: "#ffffff" },
+      { code: "VA", name: "Virginia", motto: "Virginia is for Lovers", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "WA", name: "Washington", motto: "The Evergreen State", bg: "#f0fdf4", fg: "#1e3a8a" },
+      { code: "WV", name: "West Virginia", motto: "Wild, Wonderful", bg: "#ffffff", fg: "#1e3a8a" },
+      { code: "WI", name: "Wisconsin", motto: "America's Dairyland", bg: "#f8fafc", fg: "#991b1b" },
+      { code: "WY", name: "Wyoming", motto: "Equal Rights", bg: "#7dd3fc", fg: "#1e3a8a" }
+    ];
+
+    const STORAGE_KEY = "plate_tracker_spotted_v1";
+    const VALID_CODES = new Set(STATES.map(s => s.code));
+    let spotted = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+    let pendingImport = new Set();
+
+    const listEl = document.getElementById("stateList");
+    const counterEl = document.getElementById("counter");
+    const progressEl = document.getElementById("progressFill");
+    const searchEl = document.getElementById("searchInput");
+    const clearBtn = document.getElementById("clearSearch");
+    const hideToggle = document.getElementById("hideFoundToggle");
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...spotted]));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2500);
+    }
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      const hideFound = hideToggle.checked;
+      clearBtn.style.display = q ? "block" : "none";
+
+      counterEl.textContent = `${spotted.size} / 50 Spotted`;
+      progressEl.style.width = `${(spotted.size / 50) * 100}%`;
+
+      listEl.innerHTML = "";
+      STATES.filter(s => {
+        const matchQ = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.motto.toLowerCase().includes(q);
+        const matchH = !hideFound || !spotted.has(s.code);
+        return matchQ && matchH;
+      }).forEach(s => {
+        const isSpotted = spotted.has(s.code);
+        const row = document.createElement("div");
+        row.className = "state-row" + (isSpotted ? " spotted" : "");
+        row.innerHTML = `
+          <input type="checkbox" class="checkbox" ${isSpotted ? "checked" : ""} />
+          <div class="plate-badge" style="background:${s.bg};color:${s.fg};">
+            <img src="plates/${s.code.toLowerCase()}.png" alt="${s.code}"
+                 onerror="this.remove(); this.parentElement.textContent='${s.code}';" />
+          </div>
+          <div class="state-info">
+            <div class="state-name">${s.name}</div>
+            <div class="state-motto">${s.motto}</div>
+          </div>
+        `;
+        row.addEventListener("click", (e) => {
+          if (e.target.tagName !== "INPUT") {
+            const cb = row.querySelector("input");
+            cb.checked = !cb.checked;
+          }
+          if (spotted.has(s.code)) spotted.delete(s.code);
+          else spotted.add(s.code);
+          save();
+          render();
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    searchEl.addEventListener("input", render);
+    clearBtn.addEventListener("click", () => { searchEl.value = ""; render(); });
+    hideToggle.addEventListener("change", render);
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const spottedList = STATES.filter(s => spotted.has(s.code)).map(s => ({ code: s.code, name: s.name }));
+      const remainingList = STATES.filter(s => !spotted.has(s.code)).map(s => ({ code: s.code, name: s.name }));
+      const payload = {
+        exportedAt: new Date().toISOString().slice(0, 19),
+        spottedCount: spottedList.length,
+        totalStates: 50,
+        spotted: spottedList,
+        remaining: remainingList
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `spotted_plates_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${spottedList.length} states!`);
+    });
+
+    const fileInput = document.getElementById("fileInput");
+    const importDialog = document.getElementById("importDialog");
+    document.getElementById("importBtn").addEventListener("click", () => {
+      fileInput.value = "";
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (!Array.isArray(data.spotted)) throw new Error("Missing 'spotted' list");
+        const codes = new Set();
+        for (const item of data.spotted) {
+          const code = (typeof item === "string" ? item : item?.code || "").toUpperCase();
+          if (VALID_CODES.has(code)) codes.add(code);
+        }
+        pendingImport = codes;
+        document.getElementById("importSummary").textContent =
+          `Found ${codes.size} valid state(s) in backup. Merge with your current ${spotted.size} state(s) or replace them?`;
+        importDialog.showModal();
+      } catch (err) {
+        showToast("Invalid JSON file");
+      }
+    });
+
+    document.getElementById("cancelImport").addEventListener("click", () => importDialog.close());
+    document.getElementById("mergeImport").addEventListener("click", () => {
+      pendingImport.forEach(c => spotted.add(c));
+      save(); render(); importDialog.close();
+      showToast(`Merged! Total: ${spotted.size} / 50`);
+    });
+    document.getElementById("replaceImport").addEventListener("click", () => {
+      spotted = new Set(pendingImport);
+      save(); render(); importDialog.close();
+      showToast(`Restored ${spotted.size} state(s)`);
+    });
+
+    const resetDialog = document.getElementById("resetDialog");
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("resetSummary").textContent = `This will uncheck all ${spotted.size} spotted states.`;
+      resetDialog.showModal();
+    });
+    document.getElementById("cancelReset").addEventListener("click", () => resetDialog.close());
+    document.getElementById("confirmReset").addEventListener("click", () => {
+      spotted.clear(); save(); render(); resetDialog.close();
+      showToast("Progress reset");
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+    render();
+  </script>
+</body>
+</html>
